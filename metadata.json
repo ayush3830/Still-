@@ -1,0 +1,6 @@
+{
+  "name": "Still",
+  "description": "Ultra-minimalist offline timer with warm cream paper and AMOLED dark modes, scroll-to-set digits, saved presets, and distraction-free full-screen dimming.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
