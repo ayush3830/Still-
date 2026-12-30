@@ -81,6 +81,7 @@ fun StillApp(
     val zeroDurationMsg = stringResource(R.string.toast_zero_duration)
     val limitReachedMsg = stringResource(R.string.toast_limit_reached)
     val savedMsg = stringResource(R.string.toast_saved)
+    val noVibratorMsg = stringResource(R.string.toast_no_vibrator)
 
     StillTheme(darkTheme = state.isDarkTheme) {
         val palette = StillThemeDefaults.colors
@@ -138,10 +139,19 @@ fun StillApp(
                     isDarkTheme = state.isDarkTheme,
                     chimeEnabled = state.chimeEnabled,
                     vibrationEnabled = state.vibrationEnabled,
+                    vibrationIntensityPercent = state.vibrationIntensityPercent,
+                    vibrationPulseCount = state.vibrationPulseCount,
+                    autoSilenceEnabled = state.autoSilenceEnabled,
+                    autoSilenceSeconds = state.autoSilenceSeconds,
                     onClose = { timerViewModel.setSidebarOpen(false) },
                     onToggleTheme = timerViewModel::toggleTheme,
                     onSetChimeEnabled = timerViewModel::setChimeEnabled,
                     onSetVibrationEnabled = timerViewModel::setVibrationEnabled,
+                    onSetVibrationIntensity = timerViewModel::setVibrationIntensityPercent,
+                    onStepVibrationPulses = timerViewModel::stepVibrationPulses,
+                    onTestVibration = { timerViewModel.previewVibration(noVibratorMsg) },
+                    onSetAutoSilenceEnabled = timerViewModel::setAutoSilenceEnabled,
+                    onSetAutoSilenceSeconds = timerViewModel::setAutoSilenceSeconds,
                 )
             }
 

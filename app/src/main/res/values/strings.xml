@@ -19,6 +19,15 @@
     <string name="sidebar_alerts">ALERTS</string>
     <string name="sidebar_chime">Completion chime</string>
     <string name="sidebar_vibration">Vibration</string>
+    <string name="sidebar_vibration_intensity">Intensity</string>
+    <string name="sidebar_vibration_pulses">Pulses</string>
+    <string name="sidebar_test_vibration">Test vibration</string>
+    <string name="sidebar_auto_silence">Auto turn off alerts</string>
+    <string name="sidebar_auto_silence_hint">Stops ringing after %1$s</string>
+    <string name="sidebar_pulses_format">%1$d×</string>
+    <string name="cd_decrease_pulses">Decrease vibration pulses</string>
+    <string name="cd_increase_pulses">Increase vibration pulses</string>
+    <string name="toast_no_vibrator">This device does not support vibration</string>
     <string name="sidebar_gestures">GESTURES</string>
     <string name="hint_swipe_digits">Swipe digits vertically to set time</string>
     <string name="hint_long_press">Long-press a saved timer to delete</string>

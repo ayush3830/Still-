@@ -4,11 +4,17 @@ import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AUTO_SILENCE_OPTIONS_SECONDS
+import com.example.data.DEFAULT_AUTO_SILENCE_SECONDS
 import com.example.data.MAX_BRIGHTNESS_LEVEL
 import com.example.data.MAX_HOURS
 import com.example.data.MAX_LABEL_LENGTH
 import com.example.data.MAX_SAVED_TIMERS
+import com.example.data.MAX_VIBRATION_INTENSITY
+import com.example.data.MAX_VIBRATION_PULSES
 import com.example.data.MIN_BRIGHTNESS_LEVEL
+import com.example.data.MIN_VIBRATION_INTENSITY
+import com.example.data.MIN_VIBRATION_PULSES
 import com.example.data.SavedTimer
 import com.example.data.TimerPreferencesRepository
 import com.example.data.TimerStatus
@@ -36,6 +42,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     private var brightnessFadeJob: Job? = null
     private var toastJob: Job? = null
     private var brightnessPersistJob: Job? = null
+    private var autoSilenceJob: Job? = null
+    private var intensityPersistJob: Job? = null
 
     /**
      * Monotonic target timestamp for drift-free delta timing while running.
@@ -50,6 +58,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
                         isDarkTheme = prefs.isDarkTheme,
                         chimeEnabled = prefs.chimeEnabled,
                         vibrationEnabled = prefs.vibrationEnabled,
+                        vibrationIntensityPercent = prefs.vibrationIntensityPercent,
+                        vibrationPulseCount = prefs.vibrationPulseCount,
+                        autoSilenceEnabled = prefs.autoSilenceEnabled,
+                        autoSilenceSeconds = prefs.autoSilenceSeconds,
                         repeatEnabled = prefs.repeatEnabled,
                         brightnessLevel = if (current.isBrightnessIndicatorVisible) {
                             current.brightnessLevel
@@ -83,6 +95,66 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     fun setVibrationEnabled(enabled: Boolean) {
         _uiState.update { it.copy(vibrationEnabled = enabled) }
         viewModelScope.launch { repository.setVibrationEnabled(enabled) }
+    }
+
+    fun setVibrationIntensityPercent(percent: Int) {
+        val clamped = percent.coerceIn(MIN_VIBRATION_INTENSITY, MAX_VIBRATION_INTENSITY)
+        _uiState.update { it.copy(vibrationIntensityPercent = clamped) }
+        intensityPersistJob?.cancel()
+        intensityPersistJob = viewModelScope.launch {
+            delay(160L)
+            repository.setVibrationIntensityPercent(clamped)
+        }
+    }
+
+    fun stepVibrationPulses(delta: Int) {
+        val current = _uiState.value
+        val next = (current.vibrationPulseCount + delta).coerceIn(MIN_VIBRATION_PULSES, MAX_VIBRATION_PULSES)
+        if (next == current.vibrationPulseCount) return
+        _uiState.update { it.copy(vibrationPulseCount = next) }
+        viewModelScope.launch { repository.setVibrationPulseCount(next) }
+        if (current.vibrationEnabled) {
+            alarmController.previewVibration(current.vibrationIntensityPercent, next)
+        }
+    }
+
+    fun previewVibration(noVibratorMessage: String) {
+        if (!alarmController.hasVibrator()) {
+            showToast(noVibratorMessage)
+            return
+        }
+        val current = _uiState.value
+        alarmController.previewVibration(
+            intensityPercent = current.vibrationIntensityPercent,
+            pulseCount = current.vibrationPulseCount,
+        )
+    }
+
+    fun setAutoSilenceEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(autoSilenceEnabled = enabled) }
+        viewModelScope.launch { repository.setAutoSilenceEnabled(enabled) }
+        if (!enabled) {
+            autoSilenceJob?.cancel()
+        } else if (_uiState.value.status == TimerStatus.FINISHED) {
+            scheduleAutoSilence(_uiState.value.autoSilenceSeconds)
+        }
+    }
+
+    fun setAutoSilenceSeconds(seconds: Int) {
+        val valid = if (seconds in AUTO_SILENCE_OPTIONS_SECONDS) seconds else DEFAULT_AUTO_SILENCE_SECONDS
+        _uiState.update { it.copy(autoSilenceSeconds = valid) }
+        viewModelScope.launch { repository.setAutoSilenceSeconds(valid) }
+        if (_uiState.value.autoSilenceEnabled && _uiState.value.status == TimerStatus.FINISHED) {
+            scheduleAutoSilence(valid)
+        }
+    }
+
+    private fun scheduleAutoSilence(seconds: Int) {
+        autoSilenceJob?.cancel()
+        autoSilenceJob = viewModelScope.launch {
+            delay(seconds.coerceAtLeast(1) * 1000L)
+            alarmController.stop()
+        }
     }
 
     fun toggleRepeat() {
@@ -217,6 +289,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     fun resetTimer() {
         countdownJob?.cancel()
         countdownJob = null
+        autoSilenceJob?.cancel()
         alarmController.stop()
 
         val current = _uiState.value
@@ -284,6 +357,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun dismissAlarm() {
+        autoSilenceJob?.cancel()
         alarmController.stop()
         val restoreSeconds = _uiState.value.setDurationSeconds
         val (h, m, s) = splitSeconds(restoreSeconds)
@@ -334,6 +408,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             alarmController.playSinglePulse(
                 chimeEnabled = current.chimeEnabled,
                 vibrationEnabled = current.vibrationEnabled,
+                vibrationIntensityPercent = current.vibrationIntensityPercent,
             )
             val now = SystemClock.elapsedRealtime()
             val rolledEnd = endElapsedRealtimeMs + cycleDurationMs
@@ -372,7 +447,12 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         alarmController.start(
             chimeEnabled = current.chimeEnabled,
             vibrationEnabled = current.vibrationEnabled,
+            vibrationIntensityPercent = current.vibrationIntensityPercent,
+            vibrationPulseCount = current.vibrationPulseCount,
         )
+        if (current.autoSilenceEnabled && (current.chimeEnabled || current.vibrationEnabled)) {
+            scheduleAutoSilence(current.autoSilenceSeconds)
+        }
     }
 
     // ---- Saved Timers ----
@@ -429,6 +509,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         if (_uiState.value.isDeleteMode) return
         countdownJob?.cancel()
         countdownJob = null
+        autoSilenceJob?.cancel()
         alarmController.stop()
 
         val (h, m, s) = splitSeconds(timer.durationSeconds)
@@ -576,9 +657,11 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         countdownJob?.cancel()
         autoHideJob?.cancel()
+        autoSilenceJob?.cancel()
         brightnessFadeJob?.cancel()
         toastJob?.cancel()
         brightnessPersistJob?.cancel()
+        intensityPersistJob?.cancel()
         alarmController.stop()
         super.onCleared()
     }

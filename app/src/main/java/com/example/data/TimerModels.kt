@@ -7,6 +7,14 @@ const val MAX_HOURS = 99
 const val MAX_LABEL_LENGTH = 24
 const val MIN_BRIGHTNESS_LEVEL = 0.10f // maps to 0.90 black overlay alpha
 const val MAX_BRIGHTNESS_LEVEL = 1.00f // maps to 0.00 black overlay alpha
+const val MIN_VIBRATION_INTENSITY = 20
+const val MAX_VIBRATION_INTENSITY = 100
+const val DEFAULT_VIBRATION_INTENSITY = 85
+const val MIN_VIBRATION_PULSES = 1
+const val MAX_VIBRATION_PULSES = 5
+const val DEFAULT_VIBRATION_PULSES = 2
+const val DEFAULT_AUTO_SILENCE_SECONDS = 30
+val AUTO_SILENCE_OPTIONS_SECONDS = listOf(15, 30, 60, 120)
 
 enum class TimerStatus {
     IDLE,
@@ -25,6 +33,10 @@ data class TimerPreferences(
     val isDarkTheme: Boolean = false,
     val chimeEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
+    val vibrationIntensityPercent: Int = DEFAULT_VIBRATION_INTENSITY,
+    val vibrationPulseCount: Int = DEFAULT_VIBRATION_PULSES,
+    val autoSilenceEnabled: Boolean = false,
+    val autoSilenceSeconds: Int = DEFAULT_AUTO_SILENCE_SECONDS,
     val repeatEnabled: Boolean = false,
     val brightnessLevel: Float = MAX_BRIGHTNESS_LEVEL,
     val savedTimers: List<SavedTimer> = emptyList(),
@@ -41,6 +53,10 @@ data class TimerUiState(
     val isDarkTheme: Boolean = false,
     val chimeEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
+    val vibrationIntensityPercent: Int = DEFAULT_VIBRATION_INTENSITY,
+    val vibrationPulseCount: Int = DEFAULT_VIBRATION_PULSES,
+    val autoSilenceEnabled: Boolean = false,
+    val autoSilenceSeconds: Int = DEFAULT_AUTO_SILENCE_SECONDS,
     val repeatEnabled: Boolean = false,
     val repeatCount: Int = 0,
     val brightnessLevel: Float = MAX_BRIGHTNESS_LEVEL,

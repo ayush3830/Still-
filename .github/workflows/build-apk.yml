@@ -1,0 +1,76 @@
+name: Build and Release APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses and install platform
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-37" || sdkmanager "platforms;android-36" || true
+
+      - name: Generate debug keystore if missing
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Rename APK for release
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Still-v1.0.0.apk
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Still-v1.0.0-apk
+          path: Still-v1.0.0.apk
+
+      - name: Publish v1.0.0 GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Still v1.0.0
+          body: |
+            First APK release of **Still** — ultra-minimalist offline Android timer.
+            Includes Cream Paper & AMOLED Black themes, Inter tabular digits, scroll-to-set columns, saved presets with labels, Auto-Repeat mode, vibration fix with intensity/pulse controls, auto turn-off alerts, and full-screen OLED dimmer.
+          files: Still-v1.0.0.apk
+          make_latest: "true"
